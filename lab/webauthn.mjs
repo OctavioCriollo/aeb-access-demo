@@ -76,7 +76,7 @@ function rawToDer(raw){
 }
 export async function selftest(){
   const rp="lab.invalid",origin="https://lab.invalid",t=ticket(),id=random(),userHandle=random();
-  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
   const reg={id,key:pair.publicKey,userHandle};
   const cdata=enc.encode(JSON.stringify({type:"webauthn.get",challenge:b64(t.challenge),origin,crossOrigin:false}));
   const ad=new Uint8Array(37);ad.set(await sha(enc.encode(rp)));ad[32]=5;
@@ -85,6 +85,14 @@ export async function selftest(){
   let passed=0;const results=[];
   const check=async(name,fn,accept=false)=>{let ok=false;try{await fn();ok=accept;}catch{ok=!accept;}results.push({name,ok});if(ok)passed++;};
   const verify=(obj=c,rr=reg,ch=t.challenge,o=origin,r=rp)=>verifyAssertion(obj,rr,ch,o,r);
+  const createData=enc.encode(JSON.stringify({type:"webauthn.create",challenge:b64(t.challenge),origin,crossOrigin:false}));
+  const spki=await crypto.subtle.exportKey("spki",pair.publicKey);
+  // Synthetic registration fixture: browser API shape, not an authenticator attestation.
+  const ra=new Uint8Array(55+id.length+1);ra.set(ad);ra[32]=69;ra[53]=0;ra[54]=id.length;ra.set(id,55);
+  const rc={type:"public-key",rawId:id,response:{clientDataJSON:createData,getPublicKey:()=>spki,getPublicKeyAlgorithm:()=>-7,getAuthenticatorData:()=>ra}};
+  await check("Registro sintético e importación de clave",async()=>{const registered=await registerCredential(rc,t.challenge,origin,rp,userHandle);await verify(c,registered);},true);
+  await check("Registro con challenge incorrecto",()=>registerCredential(rc,random(),origin,rp,userHandle));
+  await check("Registro con ID incorrecto",()=>registerCredential({...rc,rawId:random()},t.challenge,origin,rp,userHandle));
   await check("Firma válida",()=>verify(),true);
   await check("Challenge diferente",()=>verify(c,reg,random()));
   await check("Origen diferente",()=>verify(c,reg,t.challenge,"https://wrong.invalid"));
