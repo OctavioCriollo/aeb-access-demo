@@ -22,3 +22,7 @@ jobs:
           node --check lab/webauthn.mjs
           node --check lab/ui.mjs
           node --input-type=module -e 'import {selftest} from "./lab/webauthn.mjs"; const r=await selftest(); for(const x of r.results) console.log((x.ok?"PASS ":"FAIL ")+x.name); console.log(r.passed+"/"+r.total); if(r.passed!==r.total) process.exit(1);'
+      - name: Real browser ceremony with virtual authenticator
+        run: |
+          google-chrome --version
+          timeout 60s node lab/virtual-test.mjs
