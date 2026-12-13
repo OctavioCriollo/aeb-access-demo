@@ -1,0 +1,24 @@
+name: AEB WebAuthn lab checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lab/**'
+      - '.github/workflows/webauthn-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crypto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Syntax and synthetic signature checks
+        run: |
+          node --version
+          node --check lab/webauthn.mjs
+          node --check lab/ui.mjs
+          node --input-type=module -e 'import {selftest} from "./lab/webauthn.mjs"; const r=await selftest(); for(const x of r.results) console.log((x.ok?"PASS ":"FAIL ")+x.name); console.log(r.passed+"/"+r.total); if(r.passed!==r.total) process.exit(1);'
